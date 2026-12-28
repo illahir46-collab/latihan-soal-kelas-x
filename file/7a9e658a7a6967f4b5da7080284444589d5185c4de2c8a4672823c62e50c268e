@@ -1,0 +1,291 @@
+'use strict';
+var M = document.getElementById('m');
+var GRUP = [];
+MAPEL.forEach(function (m) { if (GRUP.indexOf(m.grup) < 0) GRUP.push(m.grup); });
+var SIMBOL = { pai: 'Pa', pkn: 'Pk', bindo: 'In', mtk: 'Mt', bing: 'En', pjok: 'Pj', inf: 'If', fis: 'Fi', kim: 'Ki', bio: 'Bi', sej: 'Sj', geo: 'Ge', eko: 'Ek', sos: 'So', senbud: 'Sb', pkwu: 'Kw', minang: 'Mi', binglan: 'En+', sejlan: 'Sj+', mtklan: 'Mt+' };
+
+function muat(k) { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { return {}; } }
+function simpan(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* data tetap ada sampai aplikasi ditutup */ } }
+var nilai = muat('nilai-v1'), baca = muat('baca-v1'), kuis = null, posisiBeranda = 0, rute = [];
+
+function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function acak(a) {
+  a = a.slice();
+  for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; }
+  return a;
+}
+function cari(id) { return MAPEL.find(function (m) { return m.id === id; }); }
+function warna(m) { return 'g' + GRUP.indexOf(m.grup); }
+function simbol(m) { return '<span class="simbol" aria-hidden="true">' + SIMBOL[m.id] + '</span>'; }
+function klik(id, f) { var e = document.getElementById(id); if (e) e.onclick = f; }
+function pergi(h, ganti) { if (ganti) location.replace(h); else location.hash = h; }
+function jumlahBaca(m) { return m.bab.filter(function (_, i) { return baca[m.id + '/' + i]; }).length; }
+
+/* Pilihan jawaban, dipakai kuis dan contoh soal di beranda */
+function pilihan(x) {
+  return x.urut.map(function (o, i) {
+    var c = '', t = '', sudah = x.jawab !== null;
+    if (sudah && o === 0) { c = ' ok'; t = '<em>Benar</em>'; }
+    else if (sudah && o === x.jawab) { c = ' no'; t = '<em>Jawabanmu</em>'; }
+    return '<button class="ops' + c + '" data-o="' + o + '"' + (sudah ? ' disabled' : '') + '><b>' + 'ABCD'[i] + '</b><span>' + esc(x.s.o[o]) + '</span>' + t + '</button>';
+  }).join('') + (x.jawab === null ? '' : '<div class="bahas" role="status"><b>' + (x.jawab === 0 ? 'Jawabanmu benar' : 'Belum tepat') + '</b>' + tiapBaris(x.s.p) + '</div>');
+}
+// Di data soal, pilihan pertama selalu jawaban benar. Urutannya diacak di sini.
+function siapkan(d) { return { s: d.s, m: d.m, urut: acak([0, 1, 2, 3]), jawab: null }; }
+
+/* Beranda */
+function ubin(m) {
+  var n = nilai[m.id], b = jumlahBaca(m), k = [];
+  if (b) k.push(b + ' dari ' + m.bab.length + ' bab dibaca');
+  if (n != null) k.push('Nilai ' + n);
+  return '<a class="ubin ' + warna(m) + '" data-id="' + m.id + '" href="#mapel-' + m.id + '">' + simbol(m) + '<span><b>' + esc(m.nama) + '</b><small>' + esc(m.topik) + '</small>' + (k.length ? '<span class="ket">' + k.join(', ') + '</span>' : '') + '</span></a>';
+}
+function beranda() {
+  var jb = 0, js = 0, ju = 0;
+  MAPEL.forEach(function (m) { jb += m.bab.length; m.bab.forEach(function (b) { ju += b[1].filter(function (x) { return x[0] === 'q'; }).length; }); js += m.soal.length; });
+  M.innerHTML = '<section class="hero"><div class="lebar"><div><h1>Belajar semester 2, satu bab setiap kali</h1>' +
+    '<p class="isi">Materi dan latihan untuk ' + MAPEL.length + ' mata pelajaran kelas X: ' + jb + ' bab materi, ' + ju + ' soal uraian, dan ' + js + ' soal pilihan ganda dengan pembahasan. ' + (window.VIDEO_WEB ? 'Setiap bab punya video penjelasan.' : 'Semua bisa dibuka tanpa internet.') + '</p>' +
+    '<div class="baris"><button class="btn" id="pilih">Pilih mapel</button><a class="btn dua" href="#latihan-campuran">Kerjakan 20 soal campuran</a></div></div>' +
+    '<div class="cicip" id="cicip"></div></div></section>' +
+    '<div class="lebar" style="padding-bottom:72px"><div class="alat" id="daftar"><h2>Mata pelajaran</h2><input class="cari" id="cari" type="search" placeholder="Cari mapel, bab, atau istilah" aria-label="Cari mapel, bab, atau istilah"></div><div id="petak"></div></div>';
+  var x = siapkan(acak(semuaSoal().filter(function (d) { return d.s.t.length < 110 && d.s.o.every(function (o) { return o.length < 45; }); }))[0]);
+  (function gambar() {
+    var c = document.getElementById('cicip');
+    c.innerHTML = '<p class="dari">Coba satu soal ' + esc(x.m.nama) + '</p><p class="t">' + esc(x.s.t) + '</p>' + pilihan(x) +
+      (x.jawab === null ? '' : '<p style="margin-top:12px"><a href="#mapel-' + x.m.id + '">Buka materi ' + esc(x.m.nama) + '</a></p>');
+    c.querySelectorAll('.ops').forEach(function (b) { b.onclick = function () { x.jawab = Number(b.dataset.o); gambar(); }; });
+  })();
+  klik('pilih', function () { document.getElementById('daftar').scrollIntoView({ behavior: 'smooth' }); });
+  var kotak = document.getElementById('cari');
+  kotak.oninput = function () { petak(kotak.value.trim().toLowerCase()); };
+  petak('');
+  window.scrollTo(0, posisiBeranda);
+}
+// Baris biasa menjadi paragraf, baris berawalan '+ ', '> ', atau '~ ' ditampilkan seperti di contoh.
+function tiapBaris(a) { return a.map(function (t) { return /^[+>~] /.test(t) ? barisContoh(t) : '<p>' + esc(t) + '</p>'; }).join(''); }
+// '+ ' = langkah atau keterangan (label sebelum titik dua ditebalkan), '> ' = hitungan atau kode.
+function barisContoh(t) {
+  if (t[0] === '~') return gambar(t.slice(2));
+  var isi = t.slice(2), c = isi.match(/^([^:"]{1,45}):(?:\s+(.*))?$/);
+  if (t[0] === '>') return '<p class="hit">' + esc(isi) + '</p>';
+  if (!c) return '<p class="lk">' + esc(isi) + '</p>';
+  return '<p class="lk' + (/^(Jawaban|Kesimpulan|Hasil)$/.test(c[1]) ? ' akhir' : '') + '"><strong>' + esc(c[1]) + ':</strong> ' + esc(c[2] || '') + '</p>';
+}
+function teksBab(b) { return b[2] || (b[2] = b[1].map(function (x) { return x[0] === 'c' ? x[1].map(function (t, i) { return !i ? t : t[0] === '~' ? '' : t.slice(2); }).join(' ') : x[0] === 'g' ? '' : x[0] === 'q' ? x[1] + ' ' + x[2].filter(function (t) { return t[0] !== '~'; }).join(' ') : x.slice(1).join(' '); }).join(' ')); }
+function petak(q) {
+  var h = '', temu = [];
+  function cocok(s) { return s.toLowerCase().indexOf(q) >= 0; }
+  if (q) [true, false].forEach(function (judul) {
+    MAPEL.forEach(function (m) { m.bab.forEach(function (b, i) {
+      if (judul ? cocok(b[0]) : !cocok(b[0]) && q.length > 2 && cocok(teksBab(b))) temu.push('<li><a href="#mapel-' + m.id + '-' + (i + 1) + '">' + esc(b[0]) + '<span>' + esc(m.nama) + ', bab ' + (i + 1) + (judul ? '' : ', disebut di dalam materi') + '</span></a></li>');
+    }); });
+  });
+  GRUP.forEach(function (g) {
+    var a = MAPEL.filter(function (m) { return m.grup === g && (!q || cocok(m.nama) || cocok(m.topik)); });
+    if (a.length) h += '<section class="grup"><h3>' + esc(g) + '</h3><div class="petak">' + a.map(ubin).join('') + '</div></section>';
+  });
+  if (temu.length) h += '<section class="grup"><h3>Bab yang cocok</h3><ul class="temu">' + temu.join('') + '</ul></section>';
+  document.getElementById('petak').innerHTML = h || '<p class="mut" style="padding:32px 0">Tidak ada mapel atau bab yang cocok. Coba kata lain, misalnya "peluang" atau "ekosistem".</p>';
+}
+
+/* Mapel dan materi */
+function istilah(b) { return b.length > 1 ? '<b>' + esc(b[0]) + ':</b> ' + esc(b[1]) : esc(b[0]); }
+function isiBab(isi) {
+  var h = 0, q = 0;
+  return isi.map(function (x) {
+    if (x[0] === 'h') return '<h3 id="sub' + (h++) + '" tabindex="-1">' + esc(x[1]) + '</h3>';
+    if (x[0] === 'q') return (q++ ? '' : '<h3 id="uraian" tabindex="-1">Latihan uraian</h3>') + '<div class="uraian"><p><b>' + q + '.</b> ' + esc(x[1]) + '</p><details><summary>Lihat jawaban</summary><div class="jwb">' + tiapBaris(x[2]) + '</div></details></div>';
+    if (x[0] === 'g') return gambar(x[1]);
+    if (x[0] === 'p') return '<p>' + esc(x[1]) + '</p>';
+    if (x[0] === 'c') return '<div class="contoh"><b>Contoh</b><p class="soalnya">' + esc(x[1][0]) + '</p>' + x[1].slice(1).map(barisContoh).join('') + '</div>';
+    if (x[0] === 'b') return '<ul>' + x[1].map(function (b) { return '<li>' + istilah(b) + '</li>'; }).join('') + '</ul>';
+    return '<div class="tabel" tabindex="0" role="region" aria-label="Tabel"><table><thead><tr>' + x[1][0].map(function (c) { return '<th scope="col">' + esc(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      x[1].slice(1).map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+  }).join('');
+}
+function daftarIsi(isi) {
+  var h = isi.filter(function (x) { return x[0] === 'h'; });
+  return '<div class="di-sini"><b>Di bab ini</b><ul>' + h.map(function (x, i) { return '<li><button data-ke="sub' + i + '">' + esc(x[1]) + '</button></li>'; }).join('') + '<li><button data-ke="uraian">Latihan uraian</button></li></ul></div>';
+}
+// Isi video baru dimuat saat tombol putar ditekan, karena ukurannya beberapa megabita.
+var videoTunggu = {}, videoUrl = {};
+function videoSiap(k, b64) {
+  var s = atob(b64), n = s.length, a = new Uint8Array(n), i;
+  for (i = 0; i < n; i++) a[i] = s.charCodeAt(i);
+  // Simpan satu video saja supaya memori HP tidak penuh.
+  Object.keys(videoUrl).forEach(function (x) { URL.revokeObjectURL(videoUrl[x]); delete videoUrl[x]; });
+  videoUrl[k] = URL.createObjectURL(new Blob([a], { type: 'video/mp4' }));
+  if (videoTunggu[k]) videoTunggu[k]();
+}
+function kotakVideo(k) {
+  var v = VIDEO[k];
+  if (!v) return '';
+  var lama = Math.floor(v.detik / 60) + ' menit' + (v.detik % 60 ? ' ' + v.detik % 60 + ' detik' : '');
+  return '<div class="video"><button class="tonton" data-video="' + k + '"><img src="' + v.poster + '" alt=""><span class="putar"><i aria-hidden="true"></i>Putar video <small>' + lama + '</small></span></button></div>';
+}
+function putarVideo(tombol) {
+  var k = tombol.dataset.video, kotak = tombol.parentNode, asal = kotak.innerHTML, unduhUtuh = false;
+  function gagal() {
+    // Di versi web, coba unduh utuh dulu: sebagian peladen tidak melayani video sepotong-sepotong, padahal iPhone membutuhkannya.
+    if (window.VIDEO_WEB && !unduhUtuh) {
+      unduhUtuh = true;
+      fetch('video/' + k.replace('/', '-') + '.mp4').then(function (r) { if (!r.ok) throw 0; return r.blob(); }).then(function (b) {
+        videoUrl[k] = URL.createObjectURL(new Blob([b], { type: 'video/mp4' })); tampil();
+      }).catch(gagal);
+      return;
+    }
+    if (window.VIDEO_WEB) {
+      kotak.innerHTML = '<p class="mut">Video gagal dimuat. Periksa sambungan internetmu. Materi di bawah tetap bisa dibaca.</p><button class="btn dua">Coba lagi</button>';
+      kotak.querySelector('button').onclick = function () { kotak.innerHTML = asal; var t = kotak.querySelector('.tonton'); t.disabled = false; t.onclick = function () { putarVideo(t); }; t.click(); };
+      return;
+    }
+    kotak.innerHTML = '<p class="mut">' + (window.VIDEO_TERPISAH ? 'Video tidak ditemukan. Pastikan folder "video" berada di folder yang sama dengan file aplikasi ini.' : 'Video tidak bisa diputar di perangkat ini.') + ' Materi di bawah tetap bisa dibaca.</p>';
+  }
+  function tampil() {
+    if (!kotak.isConnected) return;
+    var v = document.createElement('video');
+    v.controls = true; v.playsInline = true; v.poster = VIDEO[k].poster; v.onerror = gagal; v.src = videoUrl[k];
+    kotak.replaceChildren(v);
+    v.focus();
+    var p = v.play();
+    if (p) p.catch(function () { /* pengguna menekan putar sendiri */ });
+  }
+  // Versi PC memutar file langsung dari folder "video". Versi Android memuatnya dari assets sebagai skrip.
+  if (window.VIDEO_TERPISAH) videoUrl[k] = 'video/' + k.replace('/', '-') + '.mp4';
+  // Video hasil pembaruan di Android tersimpan sebagai file biasa.
+  if (window.VIDEO_LOKAL && VIDEO_LOKAL[k.replace('/', '-')]) videoUrl[k] = VIDEO_LOKAL[k.replace('/', '-')];
+  if (videoUrl[k]) return tampil();
+  tombol.disabled = true;
+  tombol.querySelector('.putar').textContent = 'Memuat video…';
+  videoTunggu[k] = tampil;
+  var s = document.createElement('script');
+  s.src = (window.ASET || '') + 'video/' + k.replace('/', '-') + '.js';
+  s.onerror = gagal;
+  document.head.appendChild(s);
+}
+function halamanMapel(m, no) {
+  var bab = no ? m.bab[no - 1] : null, u = '#mapel-' + m.id, n = nilai[m.id];
+  var h = '<div class="' + warna(m) + '"><div class="judul"><div class="lebar"><p class="remah"><a href="#beranda">Mapel</a> / ' + (bab ? '<a href="' + u + '">' + esc(m.nama) + '</a> / Bab ' + no : esc(m.nama)) + '</p>';
+  if (!bab) h += '<div class="utama">' + simbol(m) + '<div class="teks"><h1>' + esc(m.nama) + '</h1><p>' + esc(m.topik) + (n != null ? '. Nilai terbaik: ' + n : '') + '</p></div><a class="btn" id="mulai" href="#latihan-' + m.id + '">Kerjakan ' + m.soal.length + ' soal</a></div>';
+  h += '</div></div><div class="lebar dua-kolom' + (bab ? ' baca-bab' : '') + '"><nav class="isi-bab" aria-label="Daftar bab"><ol><li><a href="' + u + '"' + (bab ? '' : ' aria-current="page"') + '><span class="no">–</span>Ringkasan</a></li>' +
+    m.bab.map(function (b, i) {
+      var r = baca[m.id + '/' + i];
+      return '<li><a href="' + u + '-' + (i + 1) + '"' + (no === i + 1 ? ' aria-current="page"' : '') + '><span class="no' + (r ? ' baca" title="Sudah dibaca">✓' : '">' + (i + 1)) + '</span>' + esc(b[0]) + '</a></li>';
+    }).join('') + '</ol></nav><article class="bacaan">';
+  if (bab) {
+    h += '<p class="mut kecil" style="margin-bottom:4px">Bab ' + no + ' dari ' + m.bab.length + '</p><h2>' + esc(bab[0]) + '</h2>' + kotakVideo(m.id + '/' + no) + daftarIsi(bab[1]) + isiBab(bab[1]) + '<div class="lanjutan">' +
+      '<a class="btn dua" href="' + u + (no > 1 ? '-' + (no - 1) : '') + '">' + (no > 1 ? 'Bab sebelumnya' : 'Ke ringkasan') + '</a>' +
+      '<a class="btn" id="terus" href="' + (no < m.bab.length ? u + '-' + (no + 1) : '#latihan-' + m.id) + '">' + (no < m.bab.length ? 'Lanjut ke bab ' + (no + 1) : 'Selesai, kerjakan soal') + '</a></div>';
+  } else {
+    h += '<h2>Ringkasan</h2><dl class="ringkas">' + m.materi.map(function (x) { return '<dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd>'; }).join('') + '</dl><div class="lanjutan"><a class="btn" href="' + u + '-1">Mulai baca bab 1</a></div>';
+  }
+  M.innerHTML = h + '</article></div></div>';
+  var tv = M.querySelector('.tonton');
+  if (tv) tv.addEventListener('click', function () { putarVideo(tv); });
+  M.querySelectorAll('[data-ke]').forEach(function (b) {
+    b.onclick = function () { var t = document.getElementById(b.dataset.ke); t.scrollIntoView({ behavior: 'smooth' }); t.focus({ preventScroll: true }); };
+  });
+  // Bab dianggap sudah dibaca saat pembaca menekan tombol lanjut di akhir bab.
+  klik('terus', function () { baca[m.id + '/' + (no - 1)] = 1; simpan('baca-v1', baca); });
+}
+
+/* Kuis */
+function semuaSoal() {
+  var a = [];
+  MAPEL.forEach(function (m) { if (m.grup.indexOf('Tingkat Lanjut') !== 0) m.soal.forEach(function (s) { a.push({ s: s, m: m }); }); });
+  return a;
+}
+function buatKuis(kunci, daftar, ulang) {
+  return { kunci: kunci, judul: kunci === 'campuran' ? 'Soal campuran' : cari(kunci).nama, ulang: !!ulang, i: 0, selesai: false, isi: daftar.map(siapkan) };
+}
+function latihan(kunci) {
+  if (!kuis || kuis.kunci !== kunci || kuis.selesai) {
+    var m = cari(kunci);
+    kuis = buatKuis(kunci, m ? acak(m.soal.map(function (s) { return { s: s, m: m }; })) : acak(semuaSoal()).slice(0, 20));
+  }
+  tampilSoal();
+}
+function tampilSoal() {
+  var k = kuis, x = k.isi[k.i], n = k.isi.length, sudah = x.jawab !== null;
+  M.innerHTML = '<div class="lebar kuis"><section><p class="remah"><a href="' + (k.kunci === 'campuran' ? '#beranda' : '#mapel-' + k.kunci) + '">Keluar dari latihan</a></p><h1>' + esc(k.judul) + '</h1><p class="mut kecil">Soal ' + (k.i + 1) + ' dari ' + n + (k.kunci === 'campuran' ? ', ' + esc(x.m.nama) : '') + '</p>' +
+    '<p class="soal">' + esc(x.s.t) + '</p>' + pilihan(x) + (sudah ? '<button class="btn" id="lanjut">' + (k.i + 1 < n ? 'Soal berikutnya' : 'Lihat nilai') + '</button>' : '') + '</section>' +
+    '<aside class="peta"><h2>Kemajuan</h2><ol>' + k.isi.map(function (y, i) {
+      var c = y.jawab === null ? (i === k.i ? 'kini' : '') : (y.jawab === 0 ? 'ok' : 'no');
+      return '<li class="' + c + '" aria-label="Soal ' + (i + 1) + (c === 'ok' ? ', benar' : c === 'no' ? ', salah' : c === 'kini' ? ', sedang dikerjakan' : '') + '">' + (i + 1) + '</li>';
+    }).join('') + '</ol><p class="mut kecil tombol-cepat">Pakai papan ketik: <kbd>A</kbd> sampai <kbd>D</kbd> untuk menjawab, <kbd>Enter</kbd> untuk lanjut.</p></aside></div>';
+  M.querySelectorAll('.ops').forEach(function (b) {
+    b.onclick = function () {
+      x.jawab = Number(b.dataset.o); tampilSoal();
+      var l = document.getElementById('lanjut');
+      l.focus({ preventScroll: true }); l.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    };
+  });
+  klik('lanjut', function () {
+    if (k.i + 1 < n) { k.i++; tampilSoal(); window.scrollTo(0, 0); M.focus({ preventScroll: true }); return; }
+    k.selesai = true;
+    var skor = skorKuis(k);
+    // Mengulang soal yang salah tidak mengubah nilai terbaik.
+    if (!k.ulang && (nilai[k.kunci] == null || skor > nilai[k.kunci])) { nilai[k.kunci] = skor; simpan('nilai-v1', nilai); }
+    pergi('#hasil', true);
+  });
+}
+function skorKuis(k) { return Math.round(k.isi.filter(function (x) { return x.jawab === 0; }).length / k.isi.length * 100); }
+document.addEventListener('keydown', function (e) {
+  if (rute[0] !== 'latihan' || e.ctrlKey || e.altKey || e.metaKey) return;
+  var i = 'abcd'.indexOf(e.key.toLowerCase()), b = M.querySelectorAll('.ops:enabled');
+  if (e.key.length === 1 && i >= 0 && b[i]) b[i].click();
+});
+function hasil() {
+  var k = kuis, n = k.isi.length, salah = k.isi.filter(function (x) { return x.jawab !== 0; }), m = cari(k.kunci);
+  M.innerHTML = '<div class="lebar sempit"><div class="skor"><strong>' + skorKuis(k) + '</strong><div><h1>' + esc(k.judul) + '</h1><p class="mut">Benar ' + (n - salah.length) + ' dari ' + n + ' soal' + (k.ulang ? ' yang diulang' : '') + '</p></div></div>' +
+    '<div class="baris">' + (salah.length ? '<button class="btn" id="ulangSalah">Ulangi ' + salah.length + ' soal yang salah</button>' : '') +
+    '<a class="btn dua" href="' + (m ? '#mapel-' + m.id : '#beranda') + '">' + (m ? 'Kembali ke materi' : 'Kembali ke daftar mapel') + '</a></div><h2>Pembahasan</h2>' +
+    k.isi.map(function (x, i) {
+      return '<div class="ulas"><p class="q">' + (i + 1) + '. ' + esc(x.s.t) + '</p>' + (x.jawab !== 0 ? '<p class="s">Jawabanmu: ' + esc(x.s.o[x.jawab]) + '</p>' : '') +
+        '<p class="b">Jawaban benar: ' + esc(x.s.o[0]) + '</p><div class="jwb mut">' + tiapBaris(x.s.p) + '</div></div>';
+    }).join('') + '</div>';
+  klik('ulangSalah', function () { kuis = buatKuis(k.kunci, acak(salah), true); pergi('#latihan-' + k.kunci); });
+}
+function halamanNilai() {
+  M.innerHTML = '<div class="lebar sempit"><h1 style="font-size:32px;font-weight:800">Nilai</h1><p class="mut" style="margin:8px 0 24px">Nilai terbaik dan bab yang sudah dibaca di perangkat ini.' + (nilai.campuran != null ? ' Soal campuran: ' + nilai.campuran + '.' : '') + '</p>' +
+    '<div class="tabel"><table><thead><tr><th scope="col">Mapel</th><th scope="col" class="angka">Bab dibaca</th><th scope="col" class="angka">Nilai</th></tr></thead><tbody>' + MAPEL.map(function (m) {
+      return '<tr><td><a href="#mapel-' + m.id + '">' + esc(m.nama) + '</a></td><td class="angka">' + jumlahBaca(m) + ' dari ' + m.bab.length + '</td><td class="angka">' + (nilai[m.id] == null ? 'Belum' : '<b>' + nilai[m.id] + '</b>') + '</td></tr>';
+    }).join('') + '</tbody></table></div>' + (window.VERSI_ISI ? '<p class="mut kecil" style="margin-top:16px">Versi isi: ' + VERSI_ISI + '. Diperbarui sendiri saat ada internet.</p>' : '') + '</div>';
+}
+
+/* Rute */
+function buka() {
+  if (rute.length && !rute[0]) posisiBeranda = window.pageYOffset;
+  rute = location.hash.replace(/^#\/?/, '').split(/[/-]/);
+  var m = cari(rute[1]), no = Number(rute[2]) || 0, nav = rute[0] === 'nilai' ? 'nilai' : rute[1] === 'campuran' ? 'campuran' : 'beranda';
+  document.querySelectorAll('[data-nav]').forEach(function (a) { a.classList.toggle('aktif', a.dataset.nav === nav); });
+  if (rute[0] === 'mapel' && m) halamanMapel(m, no <= m.bab.length ? no : 0);
+  else if (rute[0] === 'latihan' && (m || rute[1] === 'campuran')) latihan(rute[1]);
+  else if (rute[0] === 'hasil' && kuis && kuis.selesai) hasil();
+  else if (rute[0] === 'nilai') halamanNilai();
+  else { rute = ['']; beranda(); return; }
+  window.scrollTo(0, 0); M.focus({ preventScroll: true });
+}
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+window.addEventListener('hashchange', buka);
+
+// Dipanggil tombol kembali Android. Mengembalikan false jika sudah di beranda.
+window.kembali = function () {
+  if (!rute[0]) return false;
+  var id = rute[0] === 'hasil' ? kuis.kunci : rute[1];
+  pergi(cari(id) && (rute[0] !== 'mapel' || rute[2]) ? '#mapel-' + id : '#beranda');
+  return true;
+};
+buka();
+
+// Pembaruan otomatis di Android. Isi baru dipakai saat aplikasi dibuka lagi, atau langsung jika tombolnya ditekan.
+window.pembaruanSiap = function () {
+  if (document.getElementById('pembaruan')) return;
+  var d = document.createElement('div');
+  d.id = 'pembaruan'; d.className = 'pembaruan'; d.setAttribute('role', 'status');
+  d.innerHTML = '<span>Isi baru sudah diunduh.</span><button class="btn">Pakai sekarang</button><button class="nanti">Nanti</button>';
+  d.querySelector('.btn').onclick = function () { Android.muatUlang(); };
+  d.querySelector('.nanti').onclick = function () { d.remove(); };
+  document.body.appendChild(d);
+};
+if (window.Android && Android.berhasil) Android.berhasil();
