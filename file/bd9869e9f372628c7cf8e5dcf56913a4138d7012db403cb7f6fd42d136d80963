@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Indah Juara 3</title>
+<link rel="stylesheet" href="gaya.css"></head><body>
+<div class="pembuka" id="pembuka"><svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="11" fill="#fff"/><path d="M14 25l7 7 13-17" fill="none" stroke="#E0A526" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<b>Indah Juara 3</b><p>Dibuat oleh<strong>Ridho Illahi</strong></p></div>
+<script>
+// Layar pembuka hanya tampil sekali setiap aplikasi dibuka, dan bisa dilewati dengan sentuhan.
+(function (p) {
+  function tutup() { p.remove(); }
+  try { if (sessionStorage.getItem('pembuka')) return tutup(); sessionStorage.setItem('pembuka', 1); } catch (e) { /* tampil saja */ }
+  // Fotonya hanya ada di dalam APK 3.2 ke atas, dan sengaja tidak ikut ke versi web atau file pembaruan yang publik.
+  if (window.Android) {
+    var f = new Image();
+    f.alt = ''; f.onload = function () { p.replaceChild(f, p.querySelector('svg')); };
+    f.src = 'file:///android_asset/foto.jpg';
+  }
+  p.onclick = tutup; setTimeout(tutup, 2900);
+})(document.getElementById('pembuka'));
+</script>
+<header class="atas"><div class="lebar">
+<a class="merek" href="#beranda"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#fff"/><path d="M9 17l5 5 9-12" fill="none" stroke="#17594A" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Indah Juara 3</span></a>
+<nav aria-label="Menu utama"><a href="#beranda" data-nav="beranda">Mapel</a><a href="#latihan-campuran" data-nav="campuran">Soal campuran</a><a href="#nilai" data-nav="nilai">Nilai</a></nav>
+</div></header>
+<main id="m" tabindex="-1"></main>
+<footer class="kaki"><div class="lebar"><p><b>Indah Juara 3</b><br>Dibuat oleh Ridho Illahi<span id="versi"></span></p><div id="cekUpdate" hidden><button class="btn dua">Cek update</button><p role="status" class="kecil"></p></div></div></footer>
+<script src="lokal.js"></script><script src="soal.js"></script><script src="gambar.js"></script><script src="video/daftar.js"></script><script src="app.js"></script></body></html>
